@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Restaurant Scheduler</title>
+<style>
+  :root { --line:#222; --accent:#b3261e; --bg:#f4f1ec; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:#222; }
+
+  /* ---------- toolbar (screen only) ---------- */
+  .toolbar { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid #ddd;
+             padding:10px 16px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .tabs button { font-size:15px; padding:8px 18px; border:1px solid #bbb; background:#eee; cursor:pointer; }
+  .tabs button:first-child { border-radius:6px 0 0 6px; }
+  .tabs button:last-child  { border-radius:0 6px 6px 0; border-left:0; }
+  .tabs button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .toolbar label { font-size:13px; color:#555; display:flex; align-items:center; gap:6px; }
+  .toolbar input[type=date] { padding:6px; font-size:14px; }
+  .btn { padding:8px 14px; font-size:14px; border:1px solid #bbb; background:#fff; border-radius:6px; cursor:pointer; }
+  .btn:hover { background:#f0f0f0; }
+  .btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .spacer { flex:1; }
+  .hint { font-size:12px; color:#777; padding:8px 16px 0; }
+
+  /* ---------- sheet ---------- */
+  .page { width:11in; max-width:100%; margin:16px auto; background:#fff; padding:.4in .4in .3in; box-shadow:0 2px 10px rgba(0,0,0,.15); }
+  .sheet { display:none; }
+  .sheet.active { display:block; }
+
+  .head { text-align:center; margin-bottom:8px; position:relative; }
+  .head .title { font-size:22px; font-weight:700; letter-spacing:1px; width:100%; text-align:center; border:0; background:transparent; font-family:inherit; }
+  .head .sub { font-size:18px; font-weight:600; }
+  .head input { font-family:inherit; color:inherit; }
+  .head .title2 { display:block; width:100%; border:0; background:transparent; text-align:center; font-size:20px; font-weight:700; }
+  .range { font-size:20px; font-weight:600; text-align:center; width:100%; border:0; background:transparent; font-family:inherit; }
+
+  table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  /* IDENTICAL column widths for both schedules */
+  col.name { width:13%; }
+  col.day  { width:12.4%; }
+  th, td { border:1.5px solid var(--line); padding:0; text-align:center; vertical-align:middle; }
+  th { background:#f2f2f2; font-size:14px; padding:4px 2px; }
+  th input { width:100%; border:0; background:transparent; text-align:center; font-weight:700; font-size:14px; font-family:inherit; }
+  th input.date { display:block; font-weight:400; font-size:12px; color:#555; margin-top:1px; }
+  .head input.year { position:absolute; left:0; top:0; width:80px; border:0; background:transparent; text-align:left; font-size:20px; font-weight:700; }
+
+  td.name input { width:100%; border:0; background:transparent; text-align:center; font-weight:600; font-size:15px; font-family:inherit; padding:0 2px; }
+  td.cell textarea { width:100%; height:44px; border:0; resize:none; text-align:center; font-family:inherit; font-size:14px;
+                     line-height:1.25; padding:5px 2px; background:transparent; overflow:hidden; display:block; }
+  textarea:focus, input:focus { outline:2px solid #4a90e2; outline-offset:-2px; background:#fffbe6; }
+  td.cell textarea.off { color:#c00; font-weight:700; }
+
+  tr.section td { background:#eaeaea; height:34px; }
+  tr.section td input { width:100%; border:0; background:transparent; text-align:center; font-weight:700; font-size:16px; font-family:inherit; }
+  tr.blank td { height:26px; }
+
+  /* row controls (screen only) */
+  .ctl { border:0 !important; width:70px; background:transparent !important; text-align:left; white-space:nowrap; padding-left:6px !important; }
+  .ctl button { border:1px solid #ccc; background:#fff; border-radius:4px; cursor:pointer; font-size:12px; padding:1px 5px; margin-right:2px; }
+  .ctl button:hover { background:#ffe3e1; }
+  .addbar { margin-top:10px; display:flex; gap:8px; }
+  table.t { margin-left:0; }
+  .wrap { display:flex; align-items:flex-start; }
+  .wrap table { flex:1; }
+
+  /* ---------- print ---------- */
+  @page { size: landscape; margin: .4in; }
+  @media print {
+    body { background:#fff; }
+    .toolbar, .hint, .addbar, .ctl, .ctlh { display:none !important; }
+    .page { width:100%; margin:0; padding:0; box-shadow:none; }
+    .sheet:not(.active) { display:none !important; }
+    textarea:focus, input:focus { outline:none; background:transparent; }
+    th { background:#f2f2f2 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    tr.section td { background:#eaeaea !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    td.cell textarea.off { color:#000; }
+    tr { break-inside:avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="tabs">
+    <button id="tab-kitchen" class="active">Kitchen Staff</button>
+    <button id="tab-wait">Wait Staff</button>
+  </div>
+  <label>Week starting (Monday) <input type="date" id="weekStart"></label>
+  <span class="spacer"></span>
+  <button class="btn" id="btnExport">Save backup</button>
+  <button class="btn" id="btnImport">Load backup</button>
+  <input type="file" id="fileIn" accept=".json" hidden>
+  <button class="btn" id="btnNew">Clear shifts</button>
+  <button class="btn primary" id="btnPrint">🖨 Print this schedule</button>
+</div>
+<div class="hint">Click any cell and type. Two lines per cell (lunch / dinner) — press Enter for the second line. Typing “off” turns red on screen. Everything auto-saves in this browser.</div>
+
+<div class="page">
+  <div class="sheet active" id="sheet-kitchen"></div>
+  <div class="sheet" id="sheet-wait"></div>
+</div>
+
+<script>
+const DAYS = {
+  kitchen: ["星期一","星期二","星期三","星期四","星期五","星期六","星期日"],
+  wait:    ["禮期一","禮期二","禮期三","禮期四","禮期五","禮期六","禮期日"]
+};
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+// Row types: {t:'emp', name, cells:[7]} | {t:'sec', label} | {t:'blank'}
+const emp = (name="") => ({t:'emp', name, cells:Array(7).fill("")});
+const defaults = () => ({
+  weekStart: "2026-12-14",
+  kitchen: { title:"DRAGON VIEW SEAFOOD", title2:"RESTAURANT", year:"2026", days:[...DAYS.kitchen],
+             rows:[emp(),emp(),emp(),emp(),emp(),{t:'sec',label:"洗碗 / 清潔 / 什務"},emp(),emp(),emp(),emp(),emp(),{t:'sec',label:"收銀 / 帶位"},emp(),emp()] },
+  wait:    { title:"龍景軒酒家排班表", title2:"", year:"2026", days:[...DAYS.wait],
+             rows:[emp(),emp(),emp(),emp(),emp(),emp(),emp(),emp(),emp(),emp(),emp(),emp()] }
+});
+
+let state;
+try { state = JSON.parse(localStorage.getItem("restSched.v1")) || defaults(); } catch { state = defaults(); }
+let active = "kitchen";
+const save = () => localStorage.setItem("restSched.v1", JSON.stringify(state));
+
+function weekInfo() {
+  const [y,m,d] = state.weekStart.split("-").map(Number);
+  const start = new Date(y, m-1, d);
+  const days = [...Array(7)].map((_,i)=>{ const x=new Date(start); x.setDate(x.getDate()+i); return x; });
+  const a=days[0], b=days[6];
+  const range = a.getMonth()===b.getMonth()
+    ? `${MON[a.getMonth()]} ${a.getDate()} – ${b.getDate()}`
+    : `${MON[a.getMonth()]} ${a.getDate()} – ${MON[b.getMonth()]} ${b.getDate()}`;
+  return {days, range, year:a.getFullYear()};
+}
+
+function render() {
+  const wi = weekInfo();
+  for (const key of ["kitchen","wait"]) {
+    const s = state[key];
+    const el = document.getElementById("sheet-"+key);
+    const colgroup = `<colgroup><col class="name">${'<col class="day">'.repeat(7)}</colgroup>`;
+    const head = `<tr>
+      <th>姓名</th>
+      ${s.days.map((d,i)=>`<th><input data-k="${key}" data-day="${i}" value="${d}"><input class="date" data-k="${key}" data-date="${i}" value="${esc((s.dates&&s.dates[i])||(wi.days[i].getMonth()+1)+'/'+wi.days[i].getDate())}" title="Edit date"></th>`).join("")}
+    </tr>`;
+    const rows = s.rows.map((r,ri)=>{
+      let inner;
+      if (r.t==='emp') {
+        inner = `<td class="name"><input data-k="${key}" data-r="${ri}" data-f="name" value="${esc(r.name)}"></td>` +
+          r.cells.map((c,ci)=>`<td class="cell"><textarea data-k="${key}" data-r="${ri}" data-c="${ci}" rows="2" spellcheck="false">${esc(c)}</textarea></td>`).join("");
+      } else if (r.t==='sec') {
+        inner = `<td colspan="8"><input data-k="${key}" data-r="${ri}" data-f="label" value="${esc(r.label)}" placeholder="Section title (e.g. 洗碗 / 清潔)"></td>`;
+      } else inner = `<td colspan="8"></td>`;
+      return `<tr class="${r.t==='sec'?'section':r.t==='blank'?'blank':''}">${inner}<td class="ctl">
+        <button data-act="up" data-k="${key}" data-r="${ri}" title="Move up">▲</button><button data-act="down" data-k="${key}" data-r="${ri}" title="Move down">▼</button><button data-act="del" data-k="${key}" data-r="${ri}" title="Delete row">✕</button></td></tr>`;
+    }).join("");
+    el.innerHTML = `
+      <div class="head">
+        <input class="year" data-k="${key}" data-f="year" value="${esc(s.year||wi.year)}">
+        <input class="title" data-k="${key}" data-f="title" value="${esc(s.title)}">
+        ${key==='kitchen' ? `<input class="title2" data-k="${key}" data-f="title2" value="${esc(s.title2)}">` : ""}
+        <input class="range" data-k="${key}" data-f="range" value="${esc(s.range||wi.range)}">
+      </div>
+      <table>${colgroup}<thead>${head}</thead><tbody>${rows}</tbody></table>
+      <div class="addbar">
+        <button class="btn" data-add="emp" data-k="${key}">+ Employee row</button>
+        <button class="btn" data-add="sec" data-k="${key}">+ Section title row</button>
+        <button class="btn" data-add="blank" data-k="${key}">+ Blank row</button>
+      </div>`;
+  }
+  document.querySelectorAll("td.cell textarea").forEach(styleOff);
+  document.getElementById("weekStart").value = state.weekStart;
+  document.title = "Schedule – " + (active==="kitchen"?"Kitchen":"Wait Staff") + " " + wi.range;
+}
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const styleOff = t => t.classList.toggle("off", /^\s*off\s*$/i.test(t.value.split("\n")[0]) );
+
+// Input handling
+document.addEventListener("input", e => {
+  const t = e.target, k = t.dataset.k; if (!k) return;
+  if (t.dataset.c !== undefined) { state[k].rows[+t.dataset.r].cells[+t.dataset.c] = t.value; styleOff(t); }
+  else if (t.dataset.date !== undefined) { (state[k].dates ||= [])[+t.dataset.date] = t.value; }
+  else if (t.dataset.day !== undefined) { state[k].days[+t.dataset.day] = t.value; }
+  else if (t.dataset.f === "name" || t.dataset.f === "label") { state[k].rows[+t.dataset.r][t.dataset.f] = t.value; }
+  else if (t.dataset.f) { state[k][t.dataset.f] = t.value; }
+  save();
+});
+// Limit to 2 lines per cell
+document.addEventListener("keydown", e => {
+  const t = e.target;
+  if (t.tagName==="TEXTAREA" && e.key==="Enter" && t.value.split("\n").length>=2) e.preventDefault();
+  // arrow navigation between cells
+  if (t.tagName==="TEXTAREA" && (e.key==="ArrowDown"||e.key==="ArrowUp") && !e.shiftKey) {
+    const lines = t.value.split("\n").length, before = t.value.slice(0,t.selectionStart).split("\n").length;
+    if ((e.key==="ArrowDown" && before===lines) || (e.key==="ArrowUp" && before===1)) {
+      const tr = t.closest("tr"), idx = t.closest("td").cellIndex;
+      let n = e.key==="ArrowDown" ? tr.nextElementSibling : tr.previousElementSibling;
+      while (n && !n.cells[idx]?.querySelector("textarea")) n = e.key==="ArrowDown" ? n.nextElementSibling : n.previousElementSibling;
+      if (n) { e.preventDefault(); n.cells[idx].querySelector("textarea").focus(); }
+    }
+  }
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const k = b.dataset.k;
+  if (b.dataset.add) {
+    state[k].rows.push(b.dataset.add==="emp"?emp():b.dataset.add==="sec"?{t:'sec',label:""}:{t:'blank'});
+  } else if (b.dataset.act) {
+    const rows = state[k].rows, i = +b.dataset.r;
+    if (b.dataset.act==="del") { if (rows[i].t!=='emp' || rows[i].name || rows[i].cells.some(Boolean)) if(!confirm("Delete this row?")) return; rows.splice(i,1); }
+    if (b.dataset.act==="up" && i>0) [rows[i-1],rows[i]]=[rows[i],rows[i-1]];
+    if (b.dataset.act==="down" && i<rows.length-1) [rows[i+1],rows[i]]=[rows[i],rows[i+1]];
+  } else return;
+  save(); render();
+});
+
+function resetDates(){ for (const k of ["kitchen","wait"]) { delete state[k].dates; delete state[k].range; delete state[k].year; } }
+
+// Tabs
+function setTab(k){ active=k;
+  document.getElementById("tab-kitchen").classList.toggle("active",k==="kitchen");
+  document.getElementById("tab-wait").classList.toggle("active",k==="wait");
+  document.getElementById("sheet-kitchen").classList.toggle("active",k==="kitchen");
+  document.getElementById("sheet-wait").classList.toggle("active",k==="wait");
+  render();
+}
+document.getElementById("tab-kitchen").onclick=()=>setTab("kitchen");
+document.getElementById("tab-wait").onclick=()=>setTab("wait");
+
+document.getElementById("weekStart").onchange = e => { if(e.target.value){ state.weekStart=e.target.value; resetDates(); save(); render(); } };
+document.getElementById("btnPrint").onclick = () => window.print();
+document.getElementById("btnNew").onclick = () => {
+  if (!confirm("Clear all shifts in BOTH schedules for a new week? (Names stay. Use 'Save backup' first if you want to keep this week.)")) return;
+  for (const k of ["kitchen","wait"]) state[k].rows.forEach(r => { if (r.t==='emp') r.cells = Array(7).fill(""); });
+  const d = new Date(state.weekStart+"T00:00"); d.setDate(d.getDate()+7);
+  const p=n=>String(n).padStart(2,"0"); state.weekStart = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+  resetDates(); save(); render();
+};
+document.getElementById("btnExport").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}));
+  a.download = `schedule-${state.weekStart}.json`; a.click();
+};
+document.getElementById("btnImport").onclick = () => document.getElementById("fileIn").click();
+document.getElementById("fileIn").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { const j = JSON.parse(r.result); if(!j.kitchen||!j.wait) throw 0; state=j; save(); render(); } catch { alert("That file isn't a valid schedule backup."); } };
+  r.readAsText(f); e.target.value="";
+};
+// print the active sheet's title in browser tab / PDF filename
+window.addEventListener("beforeprint", render);
+
+render();
+</script>
+</body>
+</html>
