@@ -112,9 +112,9 @@ const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","
 const emp = (name="") => ({t:'emp', name, cells:Array(7).fill("")});
 const defaults = () => ({
   weekStart: "2026-12-14",
-  kitchen: { title:"DRAGON VIEW SEAFOOD", title2:"RESTAURANT", year:"2026", days:[...DAYS.kitchen],
+  kitchen: { title:"DRAGON VIEW SEAFOOD", year:"2026", days:[...DAYS.kitchen],
              rows:[emp(),emp(),emp(),emp(),emp(),{t:'sec',label:"洗碗 / 清潔 / 什務"},emp(),emp(),emp(),emp(),emp(),{t:'sec',label:"收銀 / 帶位"},emp(),emp()] },
-  wait:    { title:"龍景軒酒家排班表", title2:"", year:"2026", days:[...DAYS.wait],
+  wait:    { title:"龍景軒酒家排班表", year:"2026", days:[...DAYS.wait],
              rows:[emp(),emp(),emp(),emp(),emp(),emp(),emp(),emp(),emp(),emp(),emp(),emp()] }
 });
 
@@ -159,7 +159,6 @@ function render() {
       <div class="head">
         <input class="year" data-k="${key}" data-f="year" value="${esc(s.year||wi.year)}">
         <input class="title" data-k="${key}" data-f="title" value="${esc(s.title)}">
-        ${key==='kitchen' ? `<input class="title2" data-k="${key}" data-f="title2" value="${esc(s.title2)}">` : ""}
         <input class="range" data-k="${key}" data-f="range" value="${esc(s.range||wi.range)}">
       </div>
       <table>${colgroup}<thead>${head}</thead><tbody>${rows}</tbody></table>
